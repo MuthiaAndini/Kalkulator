@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kalkulator Dispatcher Tambang</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --coal: #1a1a2e;
+    --deep: #16213e;
+    --gold: #f5a623;
+    --amber: #e94560;
+    --lime: #00d4aa;
+    --steel: #a8b2c1;
+    --purple: #7b61ff;
+    --white: #eef2f7;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--coal);
+    color: var(--white);
+    font-family: 'IBM Plex Sans', sans-serif;
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 40px 20px 80px;
+  }
+
+  .header {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+
+  .header .label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 4px;
+    color: var(--gold);
+    margin-bottom: 10px;
+  }
+
+  .header h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(32px, 5vw, 60px);
+    letter-spacing: 3px;
+    background: linear-gradient(135deg, var(--white), var(--steel));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .header .sub {
+    font-size: 12px;
+    color: var(--steel);
+    font-family: 'IBM Plex Mono', monospace;
+    margin-top: 8px;
+    opacity: 0.7;
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+  }
+
+  .tab {
+    padding: 10px 18px;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.1);
+    background: var(--deep);
+    color: var(--steel);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .tab:hover { border-color: var(--gold); color: var(--gold); }
+  .tab.active { background: var(--gold); color: var(--coal); border-color: var(--gold); font-weight: 700; }
+
+  .panel { display: none; }
+  .panel.active { display: block; animation: fadeIn 0.3s ease; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Card */
+  .calc-card {
+    background: var(--deep);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 16px;
+    padding: 28px 32px;
+    margin-bottom: 20px;
+  }
+
+  .card-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    letter-spacing: 2px;
+    color: var(--card-color, var(--gold));
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .card-subtitle {
+    font-size: 12px;
+    color: var(--steel);
+    opacity: 0.6;
+    font-family: 'IBM Plex Mono', monospace;
+    margin-bottom: 20px;
+  }
+
+  /* Formula box */
+  .formula-box {
+    background: rgba(0,0,0,0.35);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-left: 3px solid var(--card-color, var(--gold));
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin-bottom: 20px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    color: var(--white);
+    line-height: 1.8;
+  }
+
+  .formula-box .f-label {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--card-color, var(--gold));
+    margin-bottom: 6px;
+    opacity: 0.8;
+  }
+
+  .formula-box .f-main {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--card-color, var(--gold));
+    margin-bottom: 8px;
+  }
+
+  .formula-box .f-var {
+    font-size: 12px;
+    color: var(--steel);
+    opacity: 0.7;
+  }
+
+  /* Inputs */
+  .inputs-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .input-group label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--steel);
+    opacity: 0.7;
+    text-transform: uppercase;
+  }
+
+  .input-group input {
+    background: rgba(0,0,0,0.4);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--white);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+    width: 100%;
+  }
+
+  .input-group input:focus { border-color: var(--card-color, var(--gold)); }
+
+  /* Calculate button */
+  .calc-btn {
+    background: var(--card-color, var(--gold));
+    color: var(--coal);
+    border: none;
+    border-radius: 8px;
+    padding: 12px 28px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 18px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+    width: 100%;
+    margin-bottom: 16px;
+  }
+
+  .calc-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(0,0,0,0.4); opacity: 0.9; }
+  .calc-btn:active { transform: translateY(0); }
+
+  /* Result */
+  .result-box {
+    display: none;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--card-color, var(--gold));
+    border-radius: 12px;
+    padding: 20px 24px;
+    animation: fadeIn 0.3s ease;
+  }
+
+  .result-box.show { display: block; }
+
+  .result-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .result-item {
+    background: rgba(255,255,255,0.04);
+    border-radius: 8px;
+    padding: 12px 14px;
+    text-align: center;
+  }
+
+  .result-item .r-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 1px;
+    color: var(--steel);
+    opacity: 0.6;
+    margin-bottom: 4px;
+  }
+
+  .result-item .r-val {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    letter-spacing: 1px;
+    color: var(--card-color, var(--gold));
+    line-height: 1;
+  }
+
+  .result-item .r-unit {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--steel);
+    opacity: 0.5;
+    margin-top: 2px;
+  }
+
+  .result-interpretation {
+    font-size: 13px;
+    color: var(--steel);
+    line-height: 1.7;
+    border-top: 1px solid rgba(255,255,255,0.06);
+    padding-top: 12px;
+  }
+
+  .result-interpretation .status-ok { color: var(--lime); font-weight: 600; }
+  .result-interpretation .status-warn { color: var(--gold); font-weight: 600; }
+  .result-interpretation .status-bad { color: var(--amber); font-weight: 600; }
+
+  /* Step-by-step */
+  .steps-box {
+    display: none;
+    margin-top: 12px;
+  }
+
+  .steps-box.show { display: block; }
+
+  .step-calc {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    margin-bottom: 8px;
+    font-size: 12px;
+    color: var(--steel);
+    font-family: 'IBM Plex Mono', monospace;
+    line-height: 1.6;
+  }
+
+  .step-num {
+    background: rgba(255,255,255,0.06);
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 10px;
+    color: var(--card-color, var(--gold));
+    flex-shrink: 0;
+  }
+
+  .toggle-steps {
+    background: none;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 6px;
+    color: var(--steel);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    padding: 6px 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-bottom: 10px;
+  }
+
+  .toggle-steps:hover { border-color: var(--steel); color: var(--white); }
+
+  /* Cheatsheet */
+  .cheat-section { margin-bottom: 28px; }
+
+  .cheat-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px;
+    letter-spacing: 2px;
+    color: var(--gold);
+    margin-bottom: 14px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    padding-bottom: 8px;
+  }
+
+  .cheat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 10px;
+  }
+
+  .cheat-item {
+    background: var(--deep);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-left: 3px solid var(--c-color, var(--gold));
+    border-radius: 10px;
+    padding: 14px 18px;
+  }
+
+  .cheat-name {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--c-color, var(--gold));
+    margin-bottom: 6px;
+  }
+
+  .cheat-formula {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    color: var(--white);
+    margin-bottom: 6px;
+    font-weight: 600;
+  }
+
+  .cheat-note {
+    font-size: 11px;
+    color: var(--steel);
+    opacity: 0.6;
+    line-height: 1.5;
+  }
+
+  @media (max-width: 600px) {
+    .calc-card { padding: 20px 16px; }
+    .inputs-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="label">🧮 Kalkulator Dispatcher · Tambang Batu Bara</div>
+    <h1>RUMUS &amp; KALKULATOR</h1>
+    <div class="sub">// Masukkan data lalu klik HITUNG — langkah perhitungan ditampilkan otomatis //</div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" onclick="showTab('ct')">⏱ Cycle Time</div>
+    <div class="tab" onclick="showTab('mf')">⚖️ Match Factor</div>
+    <div class="tab" onclick="showTab('dt')">🚛 Kebutuhan DT</div>
+    <div class="tab" onclick="showTab('ritase')">🔄 Ritase & Produksi</div>
+    <div class="tab" onclick="showTab('breakdown')">⚠️ Dampak Breakdown</div>
+    <div class="tab" onclick="showTab('cheat')">📋 Rangkuman Rumus</div>
+  </div>
+
+  <!-- ── TAB 1: CYCLE TIME ── -->
+  <div class="panel active" id="tab-ct">
+    <div class="calc-card" style="--card-color: #f5a623">
+      <div class="card-title">⏱ CYCLE TIME</div>
+      <div class="card-subtitle">// Total waktu 1 siklus penuh sebuah dump truck //</div>
+
+      <div class="formula-box">
+        <div class="f-label">RUMUS</div>
+        <div class="f-main">CT = T_Loading + T_Hauling + T_Dumping + T_Return + T_Spotting</div>
+        <div class="f-var">
+          T_Loading = waktu diisi excavator &nbsp;|&nbsp; T_Hauling = waktu bawa muatan<br>
+          T_Dumping = waktu buang muatan &nbsp;|&nbsp; T_Return = waktu balik kosong<br>
+          T_Spotting = waktu manuver posisi di depan excavator
+        </div>
+      </div>
+
+      <div class="inputs-grid">
+        <div class="input-group">
+          <label>T_Loading (menit)</label>
+          <input type="number" id="ct_loading" value="6" min="0">
+        </div>
+        <div class="input-group">
+          <label>T_Hauling (menit)</label>
+          <input type="number" id="ct_hauling" value="12" min="0">
+        </div>
+        <div class="input-group">
+          <label>T_Dumping (menit)</label>
+          <input type="number" id="ct_dumping" value="3" min="0">
+        </div>
+        <div class="input-group">
+          <label>T_Return (menit)</label>
+          <input type="number" id="ct_return" value="9" min="0">
+        </div>
+        <div class="input-group">
+          <label>T_Spotting (menit)</label>
+          <input type="number" id="ct_spotting" value="2" min="0">
+        </div>
+      </div>
+
+      <button class="calc-btn" onclick="calcCT()">HITUNG CYCLE TIME</button>
+
+      <div class="result-box" id="ct_result">
+        <div class="result-grid" id="ct_result_grid"></div>
+        <button class="toggle-steps" onclick="toggleSteps('ct_steps')">▶ Lihat langkah perhitungan</button>
+        <div class="steps-box" id="ct_steps"></div>
+        <div class="result-interpretation" id="ct_interp"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TAB 2: MATCH FACTOR ── -->
+  <div class="panel" id="tab-mf">
+    <div class="calc-card" style="--card-color: #00d4aa">
+      <div class="card-title">⚖️ MATCH FACTOR</div>
+      <div class="card-subtitle">// Keseimbangan antara excavator dan dump truck //</div>
+
+      <div class="formula-box">
+        <div class="f-label">RUMUS</div>
+        <div class="f-main">MF = (Jumlah DT × T_Loading) ÷ (Jumlah EX × Cycle Time)</div>
+        <div class="f-var">
+          MF = 1.0 → Ideal, tidak ada yang nganggur<br>
+          MF &lt; 1.0 → Excavator nganggur (truck kurang)<br>
+          MF &gt; 1.0 → Truck sedikit antri (excavator tidak pernah nganggur)
+        </div>
+      </div>
+
+      <div class="inputs-grid">
+        <div class="input-group">
+          <label>Jumlah Dump Truck</label>
+          <input type="number" id="mf_dt" value="6" min="1">
+        </div>
+        <div class="input-group">
+          <label>Jumlah Excavator</label>
+          <input type="number" id="mf_ex" value="1" min="1">
+        </div>
+        <div class="input-group">
+          <label>T_Loading per EX (menit)</label>
+          <input type="number" id="mf_loading" value="6" min="1">
+        </div>
+        <div class="input-group">
+          <label>Cycle Time DT (menit)</label>
+          <input type="number" id="mf_ct" value="32" min="1">
+        </div>
+      </div>
+
+      <button class="calc-btn" onclick="calcMF()">HITUNG MATCH FACTOR</button>
+
+      <div class="result-box" id="mf_result">
+        <div class="result-grid" id="mf_result_grid"></div>
+        <button class="toggle-steps" onclick="toggleSteps('mf_steps')">▶ Lihat langkah perhitungan</button>
+        <div class="steps-box" id="mf_steps"></div>
+        <div class="result-interpretation" id="mf_interp"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TAB 3: KEBUTUHAN DT ── -->
+  <div class="panel" id="tab-dt">
+    <div class="calc-card" style="--card-color: #7b61ff">
+      <div class="card-title">🚛 KEBUTUHAN DUMP TRUCK</div>
+      <div class="card-subtitle">// Berapa DT yang dibutuhkan agar excavator tidak pernah nganggur //</div>
+
+      <div class="formula-box">
+        <div class="f-label">RUMUS</div>
+        <div class="f-main">Jumlah DT = Cycle Time ÷ T_Loading (per excavator)</div>
+        <div class="f-var">
+          Hasilnya dibulatkan ke atas (ceiling)<br>
+          Untuk multi-excavator: hitung per excavator lalu jumlahkan<br>
+          Verifikasi dengan Match Factor — idealnya MF antara 1.0 hingga 1.15
+        </div>
+      </div>
+
+      <div class="inputs-grid">
+        <div class="input-group">
+          <label>Cycle Time DT (menit)</label>
+          <input type="number" id="dt_ct" value="32" min="1">
+        </div>
+        <div class="input-group">
+          <label>T_Loading per EX (menit)</label>
+          <input type="number" id="dt_loading" value="6" min="1">
+        </div>
+        <div class="input-group">
+          <label>Jumlah Excavator</label>
+          <input type="number" id="dt_ex" value="1" min="1">
+        </div>
+      </div>
+
+      <button class="calc-btn" onclick="calcDT()">HITUNG KEBUTUHAN DT</button>
+
+      <div class="result-box" id="dt_result">
+        <div class="result-grid" id="dt_result_grid"></div>
+        <button class="toggle-steps" onclick="toggleSteps('dt_steps')">▶ Lihat langkah perhitungan</button>
+        <div class="steps-box" id="dt_steps"></div>
+        <div class="result-interpretation" id="dt_interp"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TAB 4: RITASE & PRODUKSI ── -->
+  <div class="panel" id="tab-ritase">
+    <div class="calc-card" style="--card-color: #e94560">
+      <div class="card-title">🔄 RITASE &amp; PROYEKSI PRODUKSI</div>
+      <div class="card-subtitle">// Berapa ritase yang bisa dicapai dalam waktu tertentu //</div>
+
+      <div class="formula-box">
+        <div class="f-label">RUMUS</div>
+        <div class="f-main">Ritase/DT = Waktu Tersedia ÷ Cycle Time (dibulatkan ke bawah)</div>
+        <div class="f-main" style="font-size:13px; margin-top:4px">Total Ritase = Ritase/DT × Jumlah DT Aktif</div>
+        <div class="f-var">
+          Dibulatkan ke bawah karena setengah siklus tidak menghasilkan dumping<br>
+          Waktu tersedia = durasi shift atau sisa waktu shift
+        </div>
+      </div>
+
+      <div class="inputs-grid">
+        <div class="input-group">
+          <label>Waktu Tersedia (menit)</label>
+          <input type="number" id="r_waktu" value="480" min="1">
+        </div>
+        <div class="input-group">
+          <label>Cycle Time (menit)</label>
+          <input type="number" id="r_ct" value="32" min="1">
+        </div>
+        <div class="input-group">
+          <label>Jumlah DT Aktif</label>
+          <input type="number" id="r_dt" value="6" min="1">
+        </div>
+        <div class="input-group">
+          <label>Target Ritase Shift</label>
+          <input type="number" id="r_target" value="90" min="1">
+        </div>
+      </div>
+
+      <button class="calc-btn" onclick="calcRitase()">HITUNG RITASE</button>
+
+      <div class="result-box" id="r_result">
+        <div class="result-grid" id="r_result_grid"></div>
+        <button class="toggle-steps" onclick="toggleSteps('r_steps')">▶ Lihat langkah perhitungan</button>
+        <div class="steps-box" id="r_steps"></div>
+        <div class="result-interpretation" id="r_interp"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TAB 5: DAMPAK BREAKDOWN ── -->
+  <div class="panel" id="tab-breakdown">
+    <div class="calc-card" style="--card-color: #e94560">
+      <div class="card-title">⚠️ DAMPAK BREAKDOWN</div>
+      <div class="card-subtitle">// Hitung ulang proyeksi saat ada unit breakdown di tengah shift //</div>
+
+      <div class="formula-box">
+        <div class="f-label">SKENARIO</div>
+        <div class="f-main">Sebelum breakdown vs Sesudah breakdown</div>
+        <div class="f-var">
+          Ritase sebelum = DT awal × (waktu sebelum breakdown ÷ CT)<br>
+          Ritase sesudah = DT sisa × (waktu sisa ÷ CT)<br>
+          Selisih = Target − (Ritase sebelum + Ritase sesudah)
+        </div>
+      </div>
+
+      <div class="inputs-grid">
+        <div class="input-group">
+          <label>Total Durasi Shift (menit)</label>
+          <input type="number" id="bd_shift" value="480" min="1">
+        </div>
+        <div class="input-group">
+          <label>DT Awal (unit)</label>
+          <input type="number" id="bd_dt_awal" value="6" min="1">
+        </div>
+        <div class="input-group">
+          <label>Cycle Time (menit)</label>
+          <input type="number" id="bd_ct" value="32" min="1">
+        </div>
+        <div class="input-group">
+          <label>Breakdown terjadi menit ke-</label>
+          <input type="number" id="bd_waktu" value="90" min="1">
+        </div>
+        <div class="input-group">
+          <label>DT Breakdown (unit)</label>
+          <input type="number" id="bd_rusak" value="1" min="1">
+        </div>
+        <div class="input-group">
+          <label>Target Ritase Shift</label>
+          <input type="number" id="bd_target" value="90" min="1">
+        </div>
+      </div>
+
+      <button class="calc-btn" onclick="calcBreakdown()">HITUNG DAMPAK</button>
+
+      <div class="result-box" id="bd_result">
+        <div class="result-grid" id="bd_result_grid"></div>
+        <button class="toggle-steps" onclick="toggleSteps('bd_steps')">▶ Lihat langkah perhitungan</button>
+        <div class="steps-box" id="bd_steps"></div>
+        <div class="result-interpretation" id="bd_interp"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TAB 6: CHEATSHEET ── -->
+  <div class="panel" id="tab-cheat">
+
+    <div class="cheat-section">
+      <div class="cheat-title">⏱ CYCLE TIME</div>
+      <div class="cheat-grid">
+        <div class="cheat-item" style="--c-color:#f5a623">
+          <div class="cheat-name">RUMUS UTAMA</div>
+          <div class="cheat-formula">CT = TL + TH + TD + TR + TS</div>
+          <div class="cheat-note">Loading + Hauling + Dumping + Return + Spotting</div>
+        </div>
+        <div class="cheat-item" style="--c-color:#f5a623">
+          <div class="cheat-name">CYCLE TIME BARU (jalan rusak)</div>
+          <div class="cheat-formula">CT_baru = CT_normal + Δdelay</div>
+          <div class="cheat-note">Δdelay = tambahan waktu akibat jalan rusak/berlumpur per siklus</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="cheat-section">
+      <div class="cheat-title">⚖️ MATCH FACTOR</div>
+      <div class="cheat-grid">
+        <div class="cheat-item" style="--c-color:#00d4aa">
+          <div class="cheat-name">MATCH FACTOR</div>
+          <div class="cheat-formula">MF = (n_DT × T_Load) ÷ (n_EX × CT)</div>
+          <div class="cheat-note">MF=1 ideal · MF&lt;1 EX nganggur · MF&gt;1 DT antri</div>
+        </div>
+        <div class="cheat-item" style="--c-color:#00d4aa">
+          <div class="cheat-name">INTERPRETASI MF</div>
+          <div class="cheat-formula">0.9–1.0 → Excavator sesekali idle<br>1.0–1.15 → Ideal<br>&gt;1.2 → Terlalu banyak truck</div>
+          <div class="cheat-note">Targetkan MF antara 1.0 hingga 1.15</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="cheat-section">
+      <div class="cheat-title">🚛 KEBUTUHAN DT</div>
+      <div class="cheat-grid">
+        <div class="cheat-item" style="--c-color:#7b61ff">
+          <div class="cheat-name">PER EXCAVATOR</div>
+          <div class="cheat-formula">n_DT = ⌈CT ÷ T_Loading⌉</div>
+          <div class="cheat-note">⌈ ⌉ = ceiling / bulatkan ke atas</div>
+        </div>
+        <div class="cheat-item" style="--c-color:#7b61ff">
+          <div class="cheat-name">MULTI EXCAVATOR</div>
+          <div class="cheat-formula">Total DT = Σ (n_DT per EX)</div>
+          <div class="cheat-note">Hitung kebutuhan per excavator lalu jumlahkan</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="cheat-section">
+      <div class="cheat-title">🔄 RITASE & PRODUKSI</div>
+      <div class="cheat-grid">
+        <div class="cheat-item" style="--c-color:#e94560">
+          <div class="cheat-name">RITASE PER DT</div>
+          <div class="cheat-formula">R/DT = ⌊Waktu ÷ CT⌋</div>
+          <div class="cheat-note">⌊ ⌋ = floor / bulatkan ke bawah</div>
+        </div>
+        <div class="cheat-item" style="--c-color:#e94560">
+          <div class="cheat-name">TOTAL RITASE</div>
+          <div class="cheat-formula">Total R = R/DT × n_DT</div>
+          <div class="cheat-note">Kalikan ritase per DT dengan jumlah DT aktif</div>
+        </div>
+        <div class="cheat-item" style="--c-color:#e94560">
+          <div class="cheat-name">PENCAPAIAN TARGET</div>
+          <div class="cheat-formula">% = (Total R ÷ Target) × 100</div>
+          <div class="cheat-note">Di bawah 90% → harus ada tindakan korektif</div>
+        </div>
+        <div class="cheat-item" style="--c-color:#e94560">
+          <div class="cheat-name">DT TAMBAHAN YG DIBUTUHKAN</div>
+          <div class="cheat-formula">ΔDT = ⌈Selisih R ÷ R/DT⌉</div>
+          <div class="cheat-note">Selisih ritase dibagi ritase per DT, bulatkan ke atas</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="cheat-section">
+      <div class="cheat-title">⚠️ BREAKDOWN & KEPUTUSAN</div>
+      <div class="cheat-grid">
+        <div class="cheat-item" style="--c-color:#f5a623">
+          <div class="cheat-name">RITASE SEBELUM BREAKDOWN</div>
+          <div class="cheat-formula">R_sblm = n_DT_awal × ⌊t_sblm ÷ CT⌋</div>
+          <div class="cheat-note">t_sblm = menit sejak shift mulai hingga breakdown</div>
+        </div>
+        <div class="cheat-item" style="--c-color:#f5a623">
+          <div class="cheat-name">RITASE SETELAH BREAKDOWN</div>
+          <div class="cheat-formula">R_stlh = n_DT_sisa × ⌊t_sisa ÷ CT⌋</div>
+          <div class="cheat-note">n_DT_sisa = DT awal − DT breakdown</div>
+        </div>
+        <div class="cheat-item" style="--c-color:#f5a623">
+          <div class="cheat-name">SELISIH DARI TARGET</div>
+          <div class="cheat-formula">Δ = Target − (R_sblm + R_stlh)</div>
+          <div class="cheat-note">Positif = kurang dari target → perlu tindakan</div>
+        </div>
+        <div class="cheat-item" style="--c-color:#f5a623">
+          <div class="cheat-name">OVERSHIFT YANG DIBUTUHKAN</div>
+          <div class="cheat-formula">t_OS = ⌈Δ ÷ n_DT_aktif⌉ × CT</div>
+          <div class="cheat-note">Waktu tambahan yang dibutuhkan dalam menit</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+function showTab(id) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  event.target.classList.add('active');
+}
+
+function toggleSteps(id) {
+  const el = document.getElementById(id);
+  const btn = el.previousElementSibling;
+  el.classList.toggle('show');
+  btn.textContent = el.classList.contains('show') ? '▼ Sembunyikan langkah' : '▶ Lihat langkah perhitungan';
+}
+
+function showResult(id, items, steps, interp) {
+  const box = document.getElementById(id + '_result');
+  box.classList.add('show');
+  document.getElementById(id + '_result_grid').innerHTML = items.map(i =>
+    `<div class="result-item">
+      <div class="r-label">${i.label}</div>
+      <div class="r-val">${i.val}</div>
+      <div class="r-unit">${i.unit || ''}</div>
+    </div>`
+  ).join('');
+  document.getElementById(id + '_steps').innerHTML = steps.map((s, i) =>
+    `<div class="step-calc"><div class="step-num">0${i+1}</div><div>${s}</div></div>`
+  ).join('');
+  document.getElementById(id + '_interp').innerHTML = interp;
+  document.getElementById(id + '_steps').classList.remove('show');
+  document.getElementById(id + '_steps').previousElementSibling.textContent = '▶ Lihat langkah perhitungan';
+}
+
+// ── CYCLE TIME ──
+function calcCT() {
+  const tl = +document.getElementById('ct_loading').value;
+  const th = +document.getElementById('ct_hauling').value;
+  const td = +document.getElementById('ct_dumping').value;
+  const tr = +document.getElementById('ct_return').value;
+  const ts = +document.getElementById('ct_spotting').value;
+  const ct = tl + th + td + tr + ts;
+  const haulingPct = ((th + tr) / ct * 100).toFixed(1);
+
+  showResult('ct',
+    [
+      { label: 'CYCLE TIME', val: ct, unit: 'menit' },
+      { label: 'LOADING', val: tl, unit: 'menit' },
+      { label: 'HAULING + RETURN', val: th + tr, unit: 'menit' },
+      { label: '% HAULING/RETURN', val: haulingPct + '%', unit: 'dari total CT' },
+    ],
+    [
+      `CT = T_Loading + T_Hauling + T_Dumping + T_Return + T_Spotting`,
+      `CT = ${tl} + ${th} + ${td} + ${tr} + ${ts}`,
+      `CT = ${ct} menit`,
+      `Proporsi hauling+return = (${th}+${tr}) ÷ ${ct} × 100 = ${haulingPct}%`,
+    ],
+    `Cycle time <b style="color:#f5a623">${ct} menit</b>. Sebesar <b>${haulingPct}%</b> waktu dihabiskan di jalan — ini yang paling bisa dioptimalkan dengan memperbaiki kondisi jalan hauling dan mempersingkat jarak.`
+  );
+}
+
+// ── MATCH FACTOR ──
+function calcMF() {
+  const nDT = +document.getElementById('mf_dt').value;
+  const nEX = +document.getElementById('mf_ex').value;
+  const tl  = +document.getElementById('mf_loading').value;
+  const ct  = +document.getElementById('mf_ct').value;
+  const mf  = (nDT * tl) / (nEX * ct);
+  const mfRound = mf.toFixed(2);
+
+  let status, interp;
+  if (mf < 0.85) {
+    status = `<span class="status-bad">BURUK — Excavator sering nganggur</span>`;
+    interp = `MF ${mfRound} — truck sangat kurang. Excavator menganggur terlalu lama, produksi tidak optimal. Tambah setidaknya ${Math.ceil(nEX * ct / tl) - nDT} unit DT lagi.`;
+  } else if (mf < 1.0) {
+    status = `<span class="status-warn">KURANG — Excavator sesekali idle</span>`;
+    interp = `MF ${mfRound} — truck sedikit kurang. Excavator sesekali menunggu truck datang. Pertimbangkan tambah 1 unit DT.`;
+  } else if (mf <= 1.15) {
+    status = `<span class="status-ok">IDEAL — Operasi optimal</span>`;
+    interp = `MF ${mfRound} — kondisi ideal. Excavator hampir tidak pernah nganggur, truck sesekali antri sebentar. Pertahankan kondisi ini.`;
+  } else if (mf <= 1.3) {
+    status = `<span class="status-warn">BERLEBIH — Truck terlalu banyak antri</span>`;
+    interp = `MF ${mfRound} — terlalu banyak truck. Antrian di front loading membuat idle time truck tinggi dan pemborosan bahan bakar. Pertimbangkan realokasi 1 truck ke excavator lain.`;
+  } else {
+    status = `<span class="status-bad">BURUK — Truck sangat berlebih</span>`;
+    interp = `MF ${mfRound} — truck jauh berlebihan. Banyak truck antri panjang, boros fuel dan hourmeter. Realokasi segera.`;
+  }
+
+  const ideal = Math.ceil(nEX * ct / tl);
+
+  showResult('mf',
+    [
+      { label: 'MATCH FACTOR', val: mfRound, unit: '' },
+      { label: 'STATUS', val: mf >= 1.0 && mf <= 1.15 ? '✓' : mf < 1 ? '↓' : '↑', unit: mf >= 1.0 && mf <= 1.15 ? 'IDEAL' : mf < 1 ? 'KURANG DT' : 'LEBIH DT' },
+      { label: 'DT IDEAL', val: ideal, unit: 'unit' },
+      { label: 'DT AKTUAL', val: nDT, unit: 'unit' },
+    ],
+    [
+      `MF = (n_DT × T_Loading) ÷ (n_EX × CT)`,
+      `MF = (${nDT} × ${tl}) ÷ (${nEX} × ${ct})`,
+      `MF = ${nDT * tl} ÷ ${nEX * ct}`,
+      `MF = ${mfRound}`,
+      `DT ideal = ⌈CT ÷ T_Loading⌉ × n_EX = ⌈${ct} ÷ ${tl}⌉ × ${nEX} = ${ideal} unit`,
+    ],
+    `${status}<br><br>${interp}`
+  );
+}
+
+// ── KEBUTUHAN DT ──
+function calcDT() {
+  const ct  = +document.getElementById('dt_ct').value;
+  const tl  = +document.getElementById('dt_loading').value;
+  const nEX = +document.getElementById('dt_ex').value;
+  const perEX = Math.ceil(ct / tl);
+  const total = perEX * nEX;
+  const mf = (total * tl) / (nEX * ct);
+
+  showResult('dt',
+    [
+      { label: 'DT PER EXCAVATOR', val: perEX, unit: 'unit' },
+      { label: 'TOTAL DT (semua EX)', val: total, unit: 'unit' },
+      { label: 'MATCH FACTOR', val: mf.toFixed(2), unit: '' },
+      { label: 'EXCAVATOR', val: nEX, unit: 'unit' },
+    ],
+    [
+      `DT per EX = ⌈CT ÷ T_Loading⌉`,
+      `DT per EX = ⌈${ct} ÷ ${tl}⌉ = ⌈${(ct/tl).toFixed(2)}⌉ = ${perEX} unit`,
+      `Total DT = ${perEX} × ${nEX} excavator = ${total} unit`,
+      `Verifikasi MF = (${total} × ${tl}) ÷ (${nEX} × ${ct}) = ${mf.toFixed(2)}`,
+    ],
+    `Dibutuhkan <b style="color:#7b61ff">${total} dump truck</b> untuk ${nEX} excavator agar tidak ada idle time berarti. Match Factor: <b>${mf.toFixed(2)}</b> — ${mf <= 1.15 ? '<span class="status-ok">ideal</span>' : '<span class="status-warn">sedikit berlebih, masih acceptable</span>'}.`
+  );
+}
+
+// ── RITASE ──
+function calcRitase() {
+  const waktu  = +document.getElementById('r_waktu').value;
+  const ct     = +document.getElementById('r_ct').value;
+  const nDT    = +document.getElementById('r_dt').value;
+  const target = +document.getElementById('r_target').value;
+  const perDT  = Math.floor(waktu / ct);
+  const total  = perDT * nDT;
+  const selisih = target - total;
+  const pct = (total / target * 100).toFixed(1);
+
+  let interp;
+  if (selisih <= 0) {
+    interp = `<span class="status-ok">TARGET TERCAPAI</span> — Proyeksi ${total} ritase melebihi target ${target} ritase (${pct}%). Operasi berjalan baik.`;
+  } else {
+    const dtTambahan = Math.ceil(selisih / perDT);
+    interp = `<span class="status-bad">TARGET TIDAK TERCAPAI</span> — Proyeksi hanya ${total} ritase dari target ${target} (${pct}%). Kurang <b>${selisih} ritase</b>. Opsi: tambah <b>${dtTambahan} unit DT</b>, atau perpanjang shift (overshift ~${Math.ceil(selisih/nDT) * ct} menit).`;
+  }
+
+  showResult('r',
+    [
+      { label: 'RITASE PER DT', val: perDT, unit: 'ritase' },
+      { label: 'TOTAL RITASE', val: total, unit: 'ritase' },
+      { label: 'TARGET', val: target, unit: 'ritase' },
+      { label: 'SELISIH', val: selisih > 0 ? '-' + selisih : '+' + Math.abs(selisih), unit: selisih > 0 ? 'kurang' : 'lebih' },
+      { label: 'PENCAPAIAN', val: pct + '%', unit: '' },
+    ],
+    [
+      `Ritase per DT = ⌊Waktu ÷ CT⌋`,
+      `Ritase per DT = ⌊${waktu} ÷ ${ct}⌋ = ⌊${(waktu/ct).toFixed(2)}⌋ = ${perDT} ritase`,
+      `Total Ritase = ${perDT} × ${nDT} DT = ${total} ritase`,
+      `Pencapaian = ${total} ÷ ${target} × 100 = ${pct}%`,
+      `Selisih = ${target} − ${total} = ${selisih} ritase`,
+    ],
+    interp
+  );
+}
+
+// ── BREAKDOWN ──
+function calcBreakdown() {
+  const shiftTotal = +document.getElementById('bd_shift').value;
+  const dtAwal     = +document.getElementById('bd_dt_awal').value;
+  const ct         = +document.getElementById('bd_ct').value;
+  const tBreakdown = +document.getElementById('bd_waktu').value;
+  const dtRusak    = +document.getElementById('bd_rusak').value;
+  const target     = +document.getElementById('bd_target').value;
+
+  const tSisa = shiftTotal - tBreakdown;
+  const dtSisa = dtAwal - dtRusak;
+
+  const rSebelum = Math.floor(tBreakdown / ct) * dtAwal;
+  const rSesudah = Math.floor(tSisa / ct) * dtSisa;
+  const rTotal   = rSebelum + rSesudah;
+  const selisih  = target - rTotal;
+  const pct      = (rTotal / target * 100).toFixed(1);
+
+  const mfBaru = (dtSisa * 6) / (1 * ct);
+
+  let interp;
+  if (selisih <= 0) {
+    interp = `<span class="status-ok">TARGET MASIH TERCAPAI</span> meski ada breakdown. Total proyeksi ${rTotal} ritase dari target ${target}.`;
+  } else {
+    const ritasePerDTSisa = Math.floor(tSisa / ct);
+    const dtTambahan = ritasePerDTSisa > 0 ? Math.ceil(selisih / ritasePerDTSisa) : '∞';
+    const tOvershift = Math.ceil(selisih / dtSisa) * ct;
+    interp = `<span class="status-bad">TARGET TIDAK TERCAPAI</span> — Kurang <b>${selisih} ritase</b> (${pct}% tercapai).<br><br>
+    Opsi keputusan dispatcher:<br>
+    • Minta <b>${dtTambahan} unit DT pengganti</b> dari workshop/standby<br>
+    • Atau lakukan <b>overshift ~${tOvershift} menit</b> dengan ${dtSisa} unit yang ada`;
+  }
+
+  showResult('bd',
+    [
+      { label: 'RITASE SEBELUM BD', val: rSebelum, unit: 'ritase' },
+      { label: 'RITASE SESUDAH BD', val: rSesudah, unit: 'ritase' },
+      { label: 'TOTAL PROYEKSI', val: rTotal, unit: 'ritase' },
+      { label: 'TARGET', val: target, unit: 'ritase' },
+      { label: 'SELISIH', val: selisih > 0 ? '-' + selisih : '+' + Math.abs(selisih), unit: selisih > 0 ? 'kurang' : 'lebih' },
+      { label: 'DT SISA', val: dtSisa, unit: 'unit' },
+    ],
+    [
+      `Waktu sebelum breakdown = ${tBreakdown} menit → DT aktif = ${dtAwal} unit`,
+      `Ritase sebelum = ⌊${tBreakdown} ÷ ${ct}⌋ × ${dtAwal} = ${Math.floor(tBreakdown/ct)} × ${dtAwal} = ${rSebelum} ritase`,
+      `Waktu sisa = ${shiftTotal} − ${tBreakdown} = ${tSisa} menit → DT sisa = ${dtAwal} − ${dtRusak} = ${dtSisa} unit`,
+      `Ritase sesudah = ⌊${tSisa} ÷ ${ct}⌋ × ${dtSisa} = ${Math.floor(tSisa/ct)} × ${dtSisa} = ${rSesudah} ritase`,
+      `Total proyeksi = ${rSebelum} + ${rSesudah} = ${rTotal} ritase`,
+      `Selisih dari target = ${target} − ${rTotal} = ${selisih} ritase`,
+    ],
+    interp
+  );
+}
+</script>
+</body>
+</html>
